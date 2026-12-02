@@ -132,3 +132,47 @@ body { margin: 0; font-family: "Segoe UI", "Microsoft YaHei", sans-serif; color:
 .berth-slot-28 { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--border); margin: 0.15rem; }
 .berth-slot-29 { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--border); margin: 0.15rem; }
 .berth-slot-30 { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--border); margin: 0.15rem; }
+
+/* ===== drydock-12 临界测厚伴生缺陷闸 · 同窗卡片 ===== */
+.bone-tag { display: inline-block; margin-left: 0.6rem; padding: 0.12rem 0.55rem; border-radius: 999px;
+  background: var(--steel-rail); color: #ffe9a8; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.02em; vertical-align: middle; }
+.gate-summary { font-size: 0.9rem; color: #4a5f73; background: #eef3f8; border-left: 4px solid var(--steel-blue);
+  padding: 0.55rem 0.85rem; border-radius: 4px; margin: 0 0 0.9rem; line-height: 1.6; }
+.gate-summary .gate-ok-text { color: var(--ok); font-weight: 700; }
+.gate-summary .gate-bad-text { color: var(--danger); font-weight: 700; }
+.gate-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 0.9rem; }
+.dd12-gate-card { border: 1px solid var(--border); border-left: 5px solid var(--steel-blue); border-radius: 8px;
+  background: #fff; padding: 0.9rem 1rem; box-shadow: 0 1px 6px rgba(30, 58, 82, 0.08); display: flex; flex-direction: column; gap: 0.6rem; }
+.dd12-gate-card.is-ok { border-left-color: var(--ok); background: linear-gradient(180deg, #f4fbf7, #ffffff 42%); }
+.dd12-gate-card.is-breach { border-left-color: var(--danger); background: linear-gradient(180deg, #fdf3f3, #ffffff 46%); }
+.gate-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap; }
+.gate-card-title { font-size: 1rem; font-weight: 700; color: var(--steel-rail); }
+.gate-card-sub { font-size: 0.82rem; color: #5c6d7e; margin-top: 0.15rem; }
+.gate-badge { display: inline-block; padding: 0.2rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.gate-badge.ok { background: #d8f3e3; color: var(--ok); border: 1px solid #9bd8b8; }
+.gate-badge.breach { background: #fde8e8; color: var(--danger); border: 1px solid #f0b4b4; }
+.gate-sample-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35rem 0.9rem;
+  background: #f6f9fc; border: 1px solid #e2e9f0; border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.86rem; }
+.gate-sample-grid .k { color: #6a7c8e; margin-right: 0.3rem; }
+.gate-sample-grid .v { font-weight: 600; color: var(--ink); }
+.gate-value-crit { color: var(--danger); font-weight: 800; }
+.gate-companion { border: 1px solid #bcd6c8; background: #f2faf6; border-radius: 6px; padding: 0.6rem 0.75rem; font-size: 0.88rem; }
+.gate-companion .gc-head { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.3rem; }
+.gate-grade { display: inline-block; min-width: 1.5rem; text-align: center; padding: 0.05rem 0.45rem; border-radius: 4px;
+  background: var(--steel-blue); color: #fff; font-weight: 800; font-size: 0.85rem; }
+.gate-companion .gc-desc { line-height: 1.6; color: #233445; }
+.gate-companion .gc-meta { font-size: 0.78rem; color: #5c6d7e; margin-top: 0.25rem; }
+.gate-no-companion { border: 1px dashed #e0a3a3; background: #fdf3f3; color: var(--danger); border-radius: 6px;
+  padding: 0.55rem 0.75rem; font-size: 0.86rem; font-weight: 600; line-height: 1.55; }
+.gate-shadow-line { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.76rem;
+  color: #5a6b7a; word-break: break-all; border-top: 1px dashed var(--border); padding-top: 0.45rem; }
+.gate-shadow-line .fp-reconciled { color: var(--ok); font-weight: 700; }
+.gate-shadow-line .fp-open { color: var(--danger); font-weight: 700; }
+.shadow-title { margin: 1.1rem 0 0.55rem; font-size: 0.98rem; color: var(--steel-blue); }
+.shadow-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.fp-chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--border); background: #f6f9fc;
+  border-radius: 999px; padding: 0.3rem 0.75rem; font-size: 0.8rem; }
+.fp-chip .fp-code { font-family: ui-monospace, Consolas, monospace; color: var(--steel-blue); font-weight: 700; }
+.fp-chip.is-open { border-color: #f0b4b4; background: #fdf3f3; }
+.fp-chip.is-open .fp-code { color: var(--danger); }
+.gate-empty { color: #7a8a99; font-size: 0.9rem; padding: 0.6rem 0; }

@@ -24,6 +24,18 @@
       UI.flash(err.message || "加载失败", true);
     });
   }
+  // drydock-12：临界样条闸卡（样条值与伴生缺陷详情同窗），主读伴生缺陷正式集合。
+  function renderGateBoard() {
+    return UI.apiGet("/api/crit-gate/overview").then(function (payload) {
+      var merged = Object.assign({}, payload.summary || {}, payload.reconcile || {},
+        { bone_signature: payload.bone_signature });
+      UI.renderGateSummary("crit-gate-summary", merged);
+      UI.renderGateCards("crit-gate-cards", payload.items || []);
+    }).catch(function (err) {
+      var host = document.getElementById("crit-gate-cards");
+      if (host) { host.innerHTML = '<div class="gate-empty">伴生闸卡片加载失败：' + (err.message || err) + "</div>"; }
+    });
+  }
   function buildForm() {
     var host = document.getElementById("form-fields");
     if (!host) { return; }
@@ -94,9 +106,17 @@
   document.getElementById("action-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var body = readForm();
-    UI.apiPost("/api/thickness", body).then(function () {
-      UI.flash("已写入坞检库", false);
+    UI.apiPost("/api/thickness", body).then(function (resp) {
+      var item = resp.item || {};
+      if (item.verdict === "临界" && item.companion) {
+        UI.flash("临界样条已入账，伴生缺陷行 " + (item.companion.defect_code || item.companion.id) + " 已落库（同窗卡片已刷新）", false);
+      } else if (item.verdict === "临界") {
+        UI.flash("临界样条已入账，但伴生缺陷建档失败，请查伴生闸", true);
+      } else {
+        UI.flash("已写入坞检库", false);
+      }
       render();
+      renderGateBoard();
     }).catch(function (err) {
       UI.flash(err.message, true);
     });
@@ -104,5 +124,6 @@
   document.addEventListener('DOMContentLoaded', function () {
     buildForm();
     render();
+    renderGateBoard();
   });
 })();

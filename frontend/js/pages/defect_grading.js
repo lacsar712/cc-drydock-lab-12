@@ -24,6 +24,23 @@
       UI.flash(err.message || "加载失败", true);
     });
   }
+  // drydock-12：分级详情只跟「缺陷建档」被选边 —— 卡片只渲染正式伴生缺陷集合；
+  // 仅灯无行影只进旁路指纹集，绝不在本页冒充分级详情。
+  function renderCompanionBoard() {
+    return UI.apiGet("/api/crit-gate/overview").then(function (payload) {
+      var merged = Object.assign({}, payload.summary || {}, payload.reconcile || {},
+        { bone_signature: payload.bone_signature });
+      UI.renderGateSummary("companion-summary", merged);
+      var formalCards = (payload.items || []).filter(function (card) { return !!card.companion; });
+      UI.renderGateCards("companion-cards", formalCards);
+      return UI.apiGet("/api/crit-gate/fingerprints").then(function (fpPayload) {
+        UI.renderFingerprintChips("shadow-fingerprints", fpPayload.items || []);
+      });
+    }).catch(function (err) {
+      var host = document.getElementById("companion-cards");
+      if (host) { host.innerHTML = '<div class="gate-empty">伴生缺陷集合加载失败：' + (err.message || err) + "</div>"; }
+    });
+  }
   function buildForm() {
     var host = document.getElementById("form-fields");
     if (!host) { return; }
@@ -97,6 +114,7 @@
     UI.apiPost("/api/defects", body).then(function () {
       UI.flash("已写入坞检库", false);
       render();
+      renderCompanionBoard();
     }).catch(function (err) {
       UI.flash(err.message, true);
     });
@@ -104,5 +122,6 @@
   document.addEventListener('DOMContentLoaded', function () {
     buildForm();
     render();
+    renderCompanionBoard();
   });
 })();

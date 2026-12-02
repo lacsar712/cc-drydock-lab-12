@@ -119,6 +119,50 @@ CREATE TABLE IF NOT EXISTS audit_log (
     detail TEXT,
     created_at TEXT NOT NULL
 );
+
+-- drydock-12 临界测厚伴生缺陷闸：坞检快照表（临界样条闸键，唯一、拒回刷）
+CREATE TABLE IF NOT EXISTS dd12_crit_gate_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    gate_key TEXT NOT NULL UNIQUE,
+    cut_id TEXT NOT NULL DEFAULT 'dd-f12',
+    bone_signature TEXT NOT NULL DEFAULT 'drydock-12-临界测厚伴生缺陷闸',
+    ship_id INTEGER NOT NULL REFERENCES ships(id),
+    reading_id INTEGER REFERENCES thickness_readings(id),
+    zone_code TEXT NOT NULL,
+    plate_side TEXT NOT NULL,
+    reading_mm REAL NOT NULL,
+    min_allow_mm REAL NOT NULL,
+    verdict TEXT NOT NULL,
+    sample_window_json TEXT NOT NULL,
+    fingerprint TEXT NOT NULL UNIQUE,
+    gate_state TEXT NOT NULL DEFAULT '仅灯无行',
+    companion_defect_id INTEGER REFERENCES defect_grades(id),
+    flush_count INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+-- drydock-12 适航旁路账册（边表）：仅灯无行影 / 临界预警指纹集，双写两轨
+CREATE TABLE IF NOT EXISTS dd12_crit_shadow_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    fingerprint TEXT NOT NULL UNIQUE,
+    gate_key TEXT NOT NULL UNIQUE,
+    cut_id TEXT NOT NULL DEFAULT 'dd-f12',
+    ledger_kind TEXT NOT NULL DEFAULT '适航旁路账册',
+    shadow_kind TEXT NOT NULL DEFAULT '仅灯无行影',
+    ship_id INTEGER NOT NULL REFERENCES ships(id),
+    reading_id INTEGER REFERENCES thickness_readings(id),
+    warning_text TEXT NOT NULL,
+    sample_json TEXT NOT NULL,
+    companion_defect_id INTEGER REFERENCES defect_grades(id),
+    reconciled INTEGER NOT NULL DEFAULT 0,
+    reconciled_at TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_dd12_snap_ship ON dd12_crit_gate_snapshots(ship_id);
+CREATE INDEX IF NOT EXISTS idx_dd12_snap_state ON dd12_crit_gate_snapshots(gate_state);
+CREATE INDEX IF NOT EXISTS idx_dd12_shadow_reconciled ON dd12_crit_shadow_ledger(reconciled);
 """
 
 

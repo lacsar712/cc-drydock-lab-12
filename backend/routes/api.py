@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from auth import audit_actor, require_write
+from services import crit_gate
 from services.defect_triage import confirm_defect, grade_defect, list_defects
 from services.detention_box import list_vault_items, place_in_vault, release_vault_item
 from services.dock_intake import advance_application, create_application, list_applications
@@ -104,7 +105,14 @@ async def thickness_create(request: Request) -> JSONResponse:
     if denied:
         return denied
     payload = await _parse_json(request)
-    row = record_reading(payload, audit_actor(request))
+    try:
+        row = record_reading(payload, audit_actor(request))
+    except crit_gate.GateKeyRejected as exc:
+        # 闸键已写入坞检快照表：拒回刷，409 且不覆盖任何既有预警/伴生行。
+        return JSONResponse({"ok": False, "error": str(exc),
+                             "code": "gate_key_reflush_rejected"}, status_code=409)
+    except crit_gate.GateError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
     return JSONResponse({"ok": True, "item": row}, status_code=201)
 
 
@@ -119,8 +127,22 @@ async def defects_create(request: Request) -> JSONResponse:
     if denied:
         return denied
     payload = await _parse_json(request)
+    actor = audit_actor(request)
+    # 带闸键的分级建档走伴生闸收敛：与临界样条同一闸键合并/补档，杜绝同刻双成。
+    if payload.get("gate_key"):
+        try:
+            result = crit_gate.file_grading_for_gate(str(payload["gate_key"]), payload, actor)
+        except crit_gate.GateKeyRejected as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=409)
+        except crit_gate.GateError as exc:
+            return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+        return JSONResponse(
+            {"ok": True, "item": result["defect"], "mode": result["mode"],
+             "gate": result["card"]},
+            status_code=201,
+        )
     try:
-        row = grade_defect(payload, audit_actor(request))
+        row = grade_defect(payload, actor)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     return JSONResponse({"ok": True, "item": row}, status_code=201)
@@ -239,16 +261,74 @@ async def survey_complete(request: Request) -> JSONResponse:
 
 
 async def dashboard(request: Request) -> JSONResponse:
+    # drydock-12：看板预警改读「预警旁路指纹集」（适航旁路账册边表）。
+    fingerprints = crit_gate.fingerprint_board()
+    reconcile = crit_gate.reconcile_companions()
     return JSONResponse(
         {
             "ship_status_breakdown": ship_summary(),
             "thickness_alerts": thickness_alert_board(),
+            "warning_fingerprints": fingerprints,
+            "crit_gate_reconcile": {
+                "cut_id": reconcile["cut_id"],
+                "bone_signature": reconcile["bone_signature"],
+                "tail_signature": reconcile["tail_signature"],
+                "checked": reconcile["checked"],
+                "paired": reconcile["paired"],
+                "breach_count": reconcile["breach_count"],
+                "ok": reconcile["ok"],
+            },
         }
     )
 
 
+async def crit_gate_overview(request: Request) -> JSONResponse:
+    ship_id = request.query_params.get("ship_id")
+    sid = int(ship_id) if ship_id else None
+    breach_only = request.query_params.get("breach_only") in ("1", "true", "yes")
+    cards = crit_gate.list_gate_cards(sid, breach_only=breach_only)
+    reconcile = crit_gate.reconcile_companions()
+    return JSONResponse(
+        {
+            "items": cards,
+            "summary": {
+                "total": len(cards),
+                "green": sum(1 for c in cards if c["green"]),
+                "breach": sum(1 for c in cards if not c["green"]),
+            },
+            "reconcile": {
+                "cut_id": reconcile["cut_id"],
+                "bone_signature": reconcile["bone_signature"],
+                "tail_signature": reconcile["tail_signature"],
+                "checked": reconcile["checked"],
+                "paired": reconcile["paired"],
+                "breach_count": reconcile["breach_count"],
+                "breach_keys": reconcile["breach_keys"],
+                "ok": reconcile["ok"],
+                "note": reconcile["note"],
+            },
+            "bone_signature": crit_gate.BONE_SIGNATURE,
+            "tail_signature": crit_gate.TAIL_SIGNATURE,
+        }
+    )
+
+
+async def crit_gate_reconcile(request: Request) -> JSONResponse:
+    return JSONResponse(crit_gate.reconcile_companions())
+
+
+async def crit_gate_fingerprints(request: Request) -> JSONResponse:
+    ship_id = request.query_params.get("ship_id")
+    sid = int(ship_id) if ship_id else None
+    unreconciled = request.query_params.get("unreconciled_only") in ("1", "true", "yes")
+    return JSONResponse({"items": crit_gate.fingerprint_board(sid, unreconciled)})
+
+
 api_routes = [
     Route("/api/dashboard", dashboard, methods=["GET"]),
+    Route("/api/crit-gate/overview", crit_gate_overview, methods=["GET"]),
+    Route("/api/crit-gate/reconcile", crit_gate_reconcile, methods=["GET"]),
+    Route("/api/crit-gate/fingerprints", crit_gate_fingerprints, methods=["GET"]),
     Route("/api/ships", ships_list, methods=["GET"]),
     Route("/api/ships", ships_create, methods=["POST"]),
     Route("/api/ships/{ship_id:int}", ships_detail, methods=["GET"]),

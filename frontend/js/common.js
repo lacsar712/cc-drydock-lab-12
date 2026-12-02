@@ -127,6 +127,123 @@
     }, 4200);
   }
 
+  // ===== drydock-12 临界测厚伴生缺陷闸：样条值与缺陷详情同窗卡片 =====
+  function gateEl(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) { node.className = cls; }
+    if (text != null) { node.textContent = text; }
+    return node;
+  }
+
+  function renderGateSummary(targetId, summary) {
+    var host = document.getElementById(targetId);
+    if (!host || !summary) { return; }
+    var parts = [];
+    parts.push("骨签 " + (summary.bone_signature || "drydock-12-临界测厚伴生缺陷闸"));
+    if (typeof summary.total === "number") {
+      parts.push("闸卡 " + summary.total + " 张");
+      parts.push("伴生已建档 " + summary.green + " 张");
+      parts.push("仅灯无行 " + summary.breach + " 张");
+    }
+    if (typeof summary.checked === "number") {
+      parts.push("边表↔主表对账 -12：快照 " + summary.checked +
+        " / 正式配对 " + summary.paired + " / 未配对 " + summary.breach_count);
+    }
+    host.innerHTML = "";
+    host.appendChild(gateEl("span", summary.ok ? "gate-ok-text" : "gate-bad-text",
+      summary.ok ? "闸对账全绿：每张临界样条都有正式伴生缺陷行。"
+                 : "闸对账有红口：存在仅灯无行/未配对影，禁止以预警条顶替分级详情。"));
+    host.appendChild(document.createTextNode("　" + parts.join("　｜　")));
+  }
+
+  function renderGateCards(targetId, cards) {
+    var host = document.getElementById(targetId);
+    if (!host) { return; }
+    host.innerHTML = "";
+    if (!cards || !cards.length) {
+      host.appendChild(gateEl("div", "gate-empty", "暂无临界样条闸卡（临界样条入账后将在此同窗呈现样条值与伴生缺陷详情）"));
+      return;
+    }
+    cards.forEach(function (card) {
+      var sample = card.sample || {};
+      var art = gateEl("article", "dd12-gate-card " + (card.green ? "is-ok" : "is-breach"));
+
+      var head = gateEl("div", "gate-card-head");
+      var titleBox = gateEl("div");
+      titleBox.appendChild(gateEl("div", "gate-card-title",
+        (card.ship_name || ("船舶#" + card.ship_id)) + " · " + (sample.zone_code || card.gate_key)));
+      titleBox.appendChild(gateEl("div", "gate-card-sub", "闸键 " + card.gate_key));
+      head.appendChild(titleBox);
+      head.appendChild(gateEl("span", "gate-badge " + (card.green ? "ok" : "breach"),
+        card.green ? "伴生已建档 · 闸绿" : "仅灯无行 · 闸红"));
+      art.appendChild(head);
+
+      var grid = gateEl("div", "gate-sample-grid");
+      function field(label, value, extraCls) {
+        var d = gateEl("div");
+        d.appendChild(gateEl("span", "k", label + "："));
+        d.appendChild(gateEl("span", "v " + (extraCls || ""), value == null ? "" : String(value)));
+        grid.appendChild(d);
+      }
+      field("测区", sample.zone_code);
+      field("舷侧", sample.plate_side);
+      field("样条读数", (sample.reading_mm == null ? "" : sample.reading_mm + " mm"),
+        sample.verdict === "临界" ? "gate-value-crit" : "");
+      field("最小允许", (sample.min_allow_mm == null ? "" : sample.min_allow_mm + " mm"));
+      field("判定", sample.verdict, sample.verdict === "临界" ? "gate-value-crit" : "");
+      field("取样时间", sample.taken_at);
+      art.appendChild(grid);
+
+      if (card.companion) {
+        var c = card.companion;
+        var box = gateEl("div", "gate-companion");
+        var ch = gateEl("div", "gc-head");
+        ch.appendChild(gateEl("span", "gate-grade", c.grade || "?"));
+        ch.appendChild(gateEl("strong", "", c.defect_code || ("缺陷#" + c.id)));
+        ch.appendChild(gateEl("span", "pill", c.status || ""));
+        box.appendChild(ch);
+        box.appendChild(gateEl("div", "gc-desc", c.description || ""));
+        box.appendChild(gateEl("div", "gc-meta",
+          "位置：" + (c.location || "") + " ｜ 关联样条 #" + c.linked_reading_id +
+          " ｜ 分级时间 " + (c.graded_at || "")));
+        art.appendChild(box);
+      } else {
+        art.appendChild(gateEl("div", "gate-no-companion",
+          "⚠ 临界只亮灯、无伴生缺陷正式行：预警条/旁路指纹不得顶替分级详情，伴生行必须落库才算过。"));
+      }
+
+      var line = gateEl("div", "gate-shadow-line");
+      line.appendChild(document.createTextNode("旁路指纹 " + (card.fingerprint || "-") + " ｜ "));
+      if (card.shadow) {
+        line.appendChild(gateEl("span", card.shadow.reconciled ? "fp-reconciled" : "fp-open",
+          card.shadow.reconciled ? "已对账配对正式缺陷" : "未对账·仅灯旁影"));
+      } else {
+        line.appendChild(gateEl("span", "fp-open", "无账册指纹"));
+      }
+      art.appendChild(line);
+      host.appendChild(art);
+    });
+  }
+
+  function renderFingerprintChips(targetId, items) {
+    var host = document.getElementById(targetId);
+    if (!host) { return; }
+    host.innerHTML = "";
+    if (!items || !items.length) {
+      host.appendChild(gateEl("span", "gate-empty", "暂无预警旁路指纹"));
+      return;
+    }
+    items.forEach(function (fp) {
+      var open = Number(fp.reconciled) !== 1;
+      var chip = gateEl("span", "fp-chip " + (open ? "is-open" : ""));
+      chip.appendChild(gateEl("span", "fp-code", fp.fingerprint));
+      chip.appendChild(gateEl("span", "",
+        (fp.ship_name || "") + " " + (fp.gate_zone || "") + " · " +
+        (open ? "仅灯影·未配对" : "已伴生配对")));
+      host.appendChild(chip);
+    });
+  }
+
   function loadSessionBanner() {
     fetch("/session-info", { credentials: "same-origin" })
       .then(function (res) {
@@ -164,5 +281,8 @@
     flash: flash,
     statusPill: statusPill,
     currentPath: currentPath,
+    renderGateCards: renderGateCards,
+    renderGateSummary: renderGateSummary,
+    renderFingerprintChips: renderFingerprintChips,
   };
 })();

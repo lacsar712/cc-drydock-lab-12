@@ -27,11 +27,35 @@ def list_readings(ship_id: int | None = None) -> list[dict[str, Any]]:
         return fetch_all(conn, sql + " ORDER BY r.taken_at DESC")
 
 
+def _fetch_reading(rid: int) -> dict[str, Any]:
+    with connect() as conn:
+        return fetch_one(conn, "SELECT * FROM thickness_readings WHERE id = ?", (rid,)) or {}
+
+
 def record_reading(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     reading_mm = float(payload["reading_mm"])
     min_allow = float(payload["min_allow_mm"])
     verdict = verdict_for(reading_mm, min_allow)
     now = datetime.utcnow().strftime("%Y-%m-%d %H:%M:%S")
+
+    # drydock-12 临界测厚伴生缺陷闸：临界样条必须同刻落伴生缺陷正式行
+    # （快照闸键 + 旁路指纹双写两轨），否则临界只亮灯、缺陷空表即为假绿。
+    if verdict == "临界":
+        from services import crit_gate
+
+        bundle = crit_gate.record_critical_with_companion(payload, actor, verdict=verdict)
+        reading = _fetch_reading(int(bundle["reading_id"]))
+        reading["companion"] = bundle.get("companion")
+        card = bundle.get("card") or {}
+        reading["gate"] = {
+            "gate_key": bundle.get("gate_key"),
+            "fingerprint": bundle.get("fingerprint"),
+            "gate_state": card.get("gate_state"),
+            "green": card.get("green"),
+        }
+        reading["bone_signature"] = crit_gate.BONE_SIGNATURE
+        return reading
+
     with connect() as conn:
         rid = execute(
             conn,
